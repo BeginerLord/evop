@@ -1,0 +1,38 @@
+{
+  "name": "proceval-api",
+  "version": "1.0.0",
+  "description": "API REST para sistema de evaluación de procesos",
+  "main": "src/app.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/app.js",
+    "dev": "nodemon src/app.js",
+    "test": "vitest",
+    "test:watch": "vitest --watch",
+    "lint": "eslint src/",
+    "lint:fix": "eslint src/ --fix"
+  },
+  "dependencies": {
+    "@fastify/cors": "^9.0.1",
+    "@fastify/jwt": "^8.0.1",
+    "@fastify/multipart": "^8.3.0",
+    "@fastify/swagger": "^8.15.0",
+    "@fastify/swagger-ui": "^4.1.0",
+    "fastify": "^4.28.1",
+    "mongoose": "^8.6.0",
+    "bcrypt": "^5.1.1",
+    "dotenv": "^16.4.5",
+    "joi": "^17.13.3",
+    "jsonwebtoken": "^9.0.2",
+    "socket.io": "^4.7.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4",
+    "eslint": "^9.9.1",
+    "vitest": "^2.0.5",
+    "@types/bcrypt": "^5.0.2"
+  },
+  "keywords": ["fastify", "mongodb", "api", "procesos", "hallazgos"],
+  "author": "Tu nombre",
+  "license": "MIT"
+}

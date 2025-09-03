@@ -1,0 +1,423 @@
+openapi: 3.0.3
+info:
+  title: Proceval API - Rol Administrador (MVP)
+  version: 1.0.0
+servers:
+  - url: https://api.tu-dominio.com/api/v1
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+  - name: Usuarios
+  - name: Procesos
+  - name: Hallazgos
+  - name: Evidencias
+  - name: Planes
+  - name: Comentarios
+  - name: Reportes
+  - name: Auditoria
+  - name: Config
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Iniciar sesión (JWT)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { description: Tokens, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }
+
+  /auth/refresh:
+    post: { tags: [Auth], security: [], summary: Renovar token, responses: { '200': { description: Tokens, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } } } }
+  /auth/logout:
+    post: { tags: [Auth], summary: Cerrar sesión, responses: { '204': { description: OK } } }
+  /auth/me:
+    get: { tags: [Auth], summary: Perfil, responses: { '200': { description: Usuario, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } } } }
+
+  /users:
+    get:
+      tags: [Usuarios]
+      summary: Listar usuarios (filtros)
+      parameters:
+        - in: query; name: role; schema: { type: string }
+        - in: query; name: q; schema: { type: string }
+        - in: query; name: page; schema: { type: integer, default: 1 }
+        - in: query; name: limit; schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: Usuarios
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/User' }
+    post:
+      tags: [Usuarios]
+      summary: Crear usuario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, role]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                role: { type: string, enum: [ADMIN, EVALUADOR, RESPONSABLE] }
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+
+  /users/{id}:
+    get:
+      tags: [Usuarios]
+      summary: Ver usuario
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: Usuario, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+    patch:
+      tags: [Usuarios]
+      summary: Editar usuario
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                active: { type: boolean }
+      responses:
+        '200': { description: Usuario actualizado, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+    delete:
+      tags: [Usuarios]
+      summary: Eliminar/desactivar usuario
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      responses:
+        '204': { description: Eliminado }
+
+  /users/{id}/roles:
+    patch:
+      tags: [Usuarios]
+      summary: Cambiar roles del usuario
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [ADMIN, EVALUADOR, RESPONSABLE] }
+      responses:
+        '200': { description: Roles actualizados, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+
+  /processes:
+    get:
+      tags: [Procesos]
+      summary: Listar procesos (global)
+      parameters:
+        - in: query; name: q; schema: { type: string }
+      responses:
+        '200':
+          description: Procesos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Process' }
+    post:
+      tags: [Procesos]
+      summary: Crear proceso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, ownerId]
+              properties:
+                name: { type: string }
+                ownerId: { type: string }
+      responses:
+        '201':
+          description: Proceso creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Process' }
+
+  /processes/{id}:
+    patch:
+      tags: [Procesos]
+      summary: Editar proceso
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                ownerId: { type: string }
+      responses:
+        '200':
+          description: Proceso actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Process' }
+
+  /findings:
+    get:
+      tags: [Hallazgos]
+      summary: Listar hallazgos globalmente
+      parameters:
+        - in: query; name: status; schema: { $ref: '#/components/schemas/FindingStatus' }
+        - in: query; name: severity; schema: { $ref: '#/components/schemas/Severity' }
+        - in: query; name: process; schema: { type: string }
+        - in: query; name: assignee; schema: { type: string }
+      responses:
+        '200':
+          description: Lista de hallazgos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Finding' }
+
+  /findings/{id}:
+    get:
+      tags: [Hallazgos]
+      summary: Ver hallazgo (global)
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: Hallazgo, content: { application/json: { schema: { $ref: '#/components/schemas/Finding' } } } }
+    patch:
+      tags: [Hallazgos]
+      summary: Editar hallazgo (correcciones administrativas)
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateFindingRequest' }
+      responses:
+        '200': { description: Hallazgo actualizado, content: { application/json: { schema: { $ref: '#/components/schemas/Finding' } } } }
+
+  /findings/{id}/close:
+    post:
+      tags: [Hallazgos]
+      summary: Forzar cierre del hallazgo
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: Cerrado, content: { application/json: { schema: { $ref: '#/components/schemas/Finding' } } } }
+
+  /findings/{id}/reopen:
+    post:
+      tags: [Hallazgos]
+      summary: Forzar reapertura del hallazgo
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: Reabierto, content: { application/json: { schema: { $ref: '#/components/schemas/Finding' } } } }
+
+  /evidence/{evidenceId}/download:
+    get:
+      tags: [Evidencias]
+      summary: Descargar evidencia
+      parameters: [ { in: path, name: evidenceId, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: Archivo, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+
+  /evidence/{evidenceId}:
+    delete:
+      tags: [Evidencias]
+      summary: Eliminar evidencia (moderación)
+      parameters: [ { in: path, name: evidenceId, required: true, schema: { type: string } } ]
+      responses:
+        '204': { description: Eliminada }
+
+  /plans/{id}:
+    get:
+      tags: [Planes]
+      summary: Ver plan (global)
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: Plan, content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } } }
+    patch:
+      tags: [Planes]
+      summary: Ajustar plan (fechas/alcance/responsables)
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdatePlanRequest' }
+      responses:
+        '200': { description: Plan actualizado, content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } } }
+
+  /comments/{id}:
+    delete:
+      tags: [Comentarios]
+      summary: Borrar comentario (moderación)
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      responses:
+        '204': { description: Eliminado }
+
+  /reports/kpis:
+    get:
+      tags: [Reportes]
+      summary: KPIs globales
+      parameters:
+        - in: query; name: from; schema: { type: string, format: date }
+        - in: query; name: to; schema: { type: string, format: date }
+        - in: query; name: process; schema: { type: string }
+        - in: query; name: owner; schema: { type: string }
+      responses:
+        '200':
+          description: KPIs
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KPIs' }
+
+  /audit:
+    get:
+      tags: [Auditoria]
+      summary: Auditoría global de cambios
+      parameters:
+        - in: query; name: entityType; schema: { type: string }
+        - in: query; name: entityId; schema: { type: string }
+        - in: query; name: actor; schema: { type: string }
+        - in: query; name: from; schema: { type: string, format: date }
+        - in: query; name: to; schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Eventos de auditoría
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    at: { type: string, format: date-time }
+                    actor: { type: string }
+                    entityType: { type: string }
+                    entityId: { type: string }
+                    action: { type: string }
+                    diff: { type: object }
+
+  /settings/scoring:
+    get:
+      tags: [Config]
+      summary: Ver política de puntuación/priorización
+      responses:
+        '200':
+          description: Config de scoring
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  weights:
+                    type: object
+                    properties:
+                      severity: { type: number }
+                      impact: { type: number }
+                      recurrence: { type: number }
+                  thresholds:
+                    type: object
+                    properties:
+                      low: { type: number }
+                      medium: { type: number }
+                      high: { type: number }
+    put:
+      tags: [Config]
+      summary: Actualizar política de puntuación/priorización
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                weights:
+                  type: object
+                  properties:
+                    severity: { type: number }
+                    impact: { type: number }
+                    recurrence: { type: number }
+                thresholds:
+                  type: object
+                  properties:
+                    low: { type: number }
+                    medium: { type: number }
+                    high: { type: number }
+      responses:
+        '200':
+          description: Config actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    LoginRequest: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string, format: password } } }
+    Tokens: { type: object, properties: { accessToken: { type: string }, refreshToken: { type: string } } }
+    User: { type: object, properties: { id: { type: string }, name: { type: string }, email: { type: string, format: email }, role: { type: string, enum: [ADMIN, EVALUADOR, RESPONSABLE] } } }
+    Process: { type: object, properties: { id: { type: string }, name: { type: string }, ownerId: { type: string } } }
+    Severity: { type: string, enum: [BAJA, MEDIA, ALTA, CRITICA] }
+    FindingStatus: { type: string, enum: [NUEVO, EN_ANALISIS, EN_PLAN, EN_SEGUIMIENTO, CERRADO, REABIERTO] }
+    Finding:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        processId: { type: string }
+        severity: { $ref: '#/components/schemas/Severity' }
+        status: { $ref: '#/components/schemas/FindingStatus' }
+        assignees: { type: array, items: { type: string } }
+    Plan: { type: object, properties: { id: { type: string }, findingId: { type: string }, overallStatus: { type: string, enum: [ABIERTO, EN_PROGRESO, CERRADO] } } }
+    UpdatePlanRequest: { type: object, properties: { notes: { type: string }, overallStatus: { type: string, enum: [ABIERTO, EN_PROGRESO, CERRADO] }, ownerId: { type: string } } }
+    KPIs: { type: object, properties: { totalFindings: { type: integer }, closedFindings: { type: integer }, avgCycleTimeDays: { type: number } } }
+
+x-socketio-events:
+  receive:
+    - { name: finding:created }
+    - { name: finding:updated }
+    - { name: finding:statusChanged }
+    - { name: evidence:added }
+    - { name: plan:created }
+    - { name: plan:updated }
+    - { name: plan:task:* }
+    - { name: comment:created }
+    - { name: chat:message }
+    - { name: notify:user }
+  emit:
+    - name: notify:user
+      payload:
+        type: object
+        properties:
+          userId: { type: string }
+          room: { type: string }
+          type: { type: string }
+          payload: { type: object }

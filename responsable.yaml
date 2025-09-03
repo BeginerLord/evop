@@ -1,0 +1,417 @@
+openapi: 3.0.3
+info:
+  title: Proceval API - Rol Responsable de Proceso (MVP)
+  version: 1.0.0
+servers:
+  - url: https://api.tu-dominio.com/api/v1
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+  - name: Procesos
+  - name: Hallazgos
+  - name: Evidencias
+  - name: Planes
+  - name: Tareas
+  - name: Comentarios
+  - name: Reportes
+  - name: Chat
+
+paths:
+  /auth/login:
+    post: { tags: [Auth], security: [], summary: Iniciar sesión, requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } } }, responses: { '200': { description: Tokens, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } } } }
+  /auth/refresh:
+    post: { tags: [Auth], security: [], summary: Renovar token, responses: { '200': { description: Tokens, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } } } }
+  /auth/logout:
+    post: { tags: [Auth], summary: Cerrar sesión, responses: { '204': { description: OK } } }
+  /auth/me:
+    get: { tags: [Auth], summary: Perfil, responses: { '200': { description: Usuario, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } } } }
+
+  /processes:
+    get:
+      tags: [Procesos]
+      summary: Listar mis procesos (ownerId=:me)
+      parameters:
+        - in: query; name: ownerId; schema: { type: string, example: me }
+        - in: query; name: q; schema: { type: string }
+      responses:
+        '200':
+          description: Procesos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Process' }
+
+  /findings:
+    get:
+      tags: [Hallazgos]
+      summary: Hallazgos de mis procesos
+      parameters:
+        - in: query; name: process; schema: { type: string, example: mine }
+        - in: query; name: status; schema: { $ref: '#/components/schemas/FindingStatus' }
+        - in: query; name: severity; schema: { $ref: '#/components/schemas/Severity' }
+        - in: query; name: assignee; schema: { type: string }
+        - in: query; name: from; schema: { type: string, format: date }
+        - in: query; name: to; schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Lista de hallazgos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Finding' }
+
+  /findings/{id}:
+    get:
+      tags: [Hallazgos]
+      summary: Ver hallazgo (mi proceso)
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      responses:
+        '200':
+          description: Hallazgo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Finding' }
+    patch:
+      tags: [Hallazgos]
+      summary: Actualizar hallazgo / cambiar estado
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateFindingRequest' }
+      responses:
+        '200':
+          description: Hallazgo actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Finding' }
+
+  /findings/{id}/close:
+    post:
+      tags: [Hallazgos]
+      summary: Cierre formal del hallazgo
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      requestBody:
+        required: false
+      responses:
+        '200':
+          description: Hallazgo cerrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Finding' }
+
+  /findings/{id}/assign:
+    post:
+      tags: [Hallazgos]
+      summary: Asignar/redistribuir responsables del hallazgo
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assignees]
+              properties:
+                assignees:
+                  type: array
+                  items: { type: string }
+      responses:
+        '200':
+          description: Hallazgo reasignado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Finding' }
+
+  /findings/{id}/evidence:
+    post:
+      tags: [Evidencias]
+      summary: Subir evidencia al hallazgo
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/UploadEvidenceRequest' }
+      responses:
+        '201':
+          description: Evidencia creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Evidence' }
+    get:
+      tags: [Evidencias]
+      summary: Listar evidencias
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      responses:
+        '200':
+          description: Evidencias
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Evidence' }
+
+  /evidence/{evidenceId}/download:
+    get:
+      tags: [Evidencias]
+      summary: Descargar evidencia
+      parameters: [ { in: path, name: evidenceId, required: true, schema: { type: string } } ]
+      responses:
+        '200':
+          description: Archivo
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+
+  /plans:
+    get:
+      tags: [Planes]
+      summary: Listar planes (mi proceso)
+      parameters:
+        - in: query; name: findingId; schema: { type: string }
+        - in: query; name: status; schema: { type: string, enum: [ABIERTO, EN_PROGRESO, CERRADO] }
+      responses:
+        '200':
+          description: Planes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Plan' }
+
+  /plans/{id}:
+    patch:
+      tags: [Planes]
+      summary: Aprobar/Ajustar plan
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdatePlanRequest' }
+      responses:
+        '200':
+          description: Plan actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plan' }
+
+  /plans/{id}/tasks:
+    post:
+      tags: [Tareas]
+      summary: Crear tarea del plan
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTaskRequest' }
+      responses:
+        '201':
+          description: Tarea creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+
+  /plans/{id}/tasks/{taskId}:
+    patch:
+      tags: [Tareas]
+      summary: Actualizar tarea
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: taskId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTaskRequest' }
+      responses:
+        '200':
+          description: Tarea actualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+
+  /plans/{id}/tasks/{taskId}/assign:
+    post:
+      tags: [Tareas]
+      summary: Reasignar tarea
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: taskId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ownerId]
+              properties:
+                ownerId: { type: string }
+      responses:
+        '200':
+          description: Tarea reasignada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+
+  /plans/{id}/tasks/{taskId}/complete:
+    post:
+      tags: [Tareas]
+      summary: Completar tarea
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: taskId, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Tarea completada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+
+  /comments:
+    get:
+      tags: [Comentarios]
+      summary: Listar comentarios de una entidad
+      parameters:
+        - in: query; name: entityType; required: true; schema: { type: string, enum: [FINDING, PLAN] }
+        - in: query; name: entityId; required: true; schema: { type: string }
+      responses:
+        '200':
+          description: Comentarios
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Comment' }
+    post:
+      tags: [Comentarios]
+      summary: Crear comentario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCommentRequest' }
+      responses:
+        '201':
+          description: Comentario creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+
+  /plans/{id}/chat:
+    get:
+      tags: [Chat]
+      summary: Histórico de chat del plan
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: query, name: cursor, schema: { type: string } }
+        - { in: query, name: limit, schema: { type: integer, default: 20 } }
+      responses:
+        '200':
+          description: Mensajes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ChatMessage' }
+
+  /reports/kpis:
+    get:
+      tags: [Reportes]
+      summary: KPIs del Responsable (procesos a cargo)
+      parameters:
+        - in: query; name: process; schema: { type: string, example: mine }
+        - in: query; name: from; schema: { type: string, format: date }
+        - in: query; name: to; schema: { type: string, format: date }
+      responses:
+        '200':
+          description: KPIs
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KPIs' }
+
+  /notifications:
+    get:
+      tags: [Notificaciones]
+      summary: Mis notificaciones
+      responses:
+        '200':
+          description: Notificaciones
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Notification' }
+
+  /notifications/{id}/read:
+    patch:
+      tags: [Notificaciones]
+      summary: Marcar como leída
+      parameters: [ { in: path, name: id, required: true, schema: { type: string } } ]
+      responses:
+        '204': { description: OK }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  schemas:
+    LoginRequest: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string, format: password } } }
+    Tokens: { type: object, properties: { accessToken: { type: string }, refreshToken: { type: string } } }
+    User: { type: object, properties: { id: { type: string }, name: { type: string }, email: { type: string }, role: { type: string, enum: [ADMIN, EVALUADOR, RESPONSABLE] } } }
+    Process: { type: object, properties: { id: { type: string }, name: { type: string }, ownerId: { type: string } } }
+    Severity: { type: string, enum: [BAJA, MEDIA, ALTA, CRITICA] }
+    FindingStatus: { type: string, enum: [NUEVO, EN_ANALISIS, EN_PLAN, EN_SEGUIMIENTO, CERRADO, REABIERTO] }
+    Finding:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        processId: { type: string }
+        severity: { $ref: '#/components/schemas/Severity' }
+        status: { $ref: '#/components/schemas/FindingStatus' }
+        assignees: { type: array, items: { type: string } }
+    UpdateFindingRequest:
+      type: object
+      properties:
+        description: { type: string }
+        severity: { $ref: '#/components/schemas/Severity' }
+        status: { $ref: '#/components/schemas/FindingStatus' }
+        assignees: { type: array, items: { type: string } }
+    Evidence: { type: object, properties: { id: { type: string }, findingId: { type: string }, type: { type: string, enum: [FILE, LINK] }, url: { type: string }, fileName: { type: string } } }
+    UploadEvidenceRequest: { type: object, properties: { file: { type: string, format: binary }, url: { type: string }, notes: { type: string } } }
+    Plan: { type: object, properties: { id: { type: string }, findingId: { type: string }, overallStatus: { type: string, enum: [ABIERTO, EN_PROGRESO, CERRADO] }, tasks: { type: array, items: { $ref: '#/components/schemas/Task' } } } }
+    UpdatePlanRequest: { type: object, properties: { notes: { type: string }, overallStatus: { type: string, enum: [ABIERTO, EN_PROGRESO, CERRADO] } } }
+    Task: { type: object, properties: { id: { type: string }, desc: { type: string }, ownerId: { type: string }, dueDate: { type: string, format: date }, status: { type: string, enum: [PENDIENTE, EN_PROGRESO, COMPLETADA] }, metric: { type: string } } }
+    CreateTaskRequest: { type: object, required: [desc, ownerId, dueDate], properties: { desc: { type: string }, ownerId: { type: string }, dueDate: { type: string, format: date }, metric: { type: string } } }
+    UpdateTaskRequest: { type: object, properties: { desc: { type: string }, ownerId: { type: string }, dueDate: { type: string, format: date }, status: { type: string, enum: [PENDIENTE, EN_PROGRESO, COMPLETADA] } } }
+    Comment: { type: object, properties: { id: { type: string }, entityType: { type: string, enum: [FINDING, PLAN] }, entityId: { type: string }, authorId: { type: string }, text: { type: string } } }
+    CreateCommentRequest: { type: object, required: [entityType, entityId, text], properties: { entityType: { type: string, enum: [FINDING, PLAN] }, entityId: { type: string }, text: { type: string } } }
+    ChatMessage: { type: object, properties: { id: { type: string }, planId: { type: string }, authorId: { type: string }, text: { type: string }, createdAt: { type: string, format: date-time } } }
+    KPIs: { type: object, properties: { totalFindings: { type: integer }, closedFindings: { type: integer }, avgCycleTimeDays: { type: number } } }
+
+x-socketio-events:
+  receive:
+    - { name: finding:created }
+    - { name: finding:updated }
+    - { name: finding:statusChanged }
+    - { name: evidence:added }
+    - { name: plan:created }
+    - { name: plan:updated }
+    - { name: plan:task:created }
+    - { name: plan:task:updated }
+    - { name: plan:task:completed }
+    - { name: comment:created }
+    - { name: chat:message }
+    - { name: notify:user }
+  emit:
+    - { name: comment:create }
+    - { name: chat:message }
